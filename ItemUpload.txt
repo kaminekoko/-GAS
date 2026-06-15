@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+
+  <style>
+
+    body{
+      font-family:Arial,sans-serif;
+      padding:20px;
+    }
+
+    h2{
+      margin-top:0;
+    }
+
+    input{
+      width:100%;
+      padding:10px;
+      box-sizing:border-box;
+    }
+
+    button{
+
+      width:100%;
+      margin-top:15px;
+      padding:12px;
+
+      background:#4285F4;
+      color:white;
+
+      border:none;
+      cursor:pointer;
+    }
+
+    button:hover{
+      background:#3367d6;
+    }
+
+    #status{
+      margin-top:15px;
+      font-weight:bold;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<h2>FiveM Item Import</h2>
+
+<input
+  type="file"
+  id="file"
+  accept=".lua,.txt"
+/>
+
+<button onclick="uploadFile()">
+  インポート開始
+</button>
+
+<div id="status"></div>
+
+<script>
+
+function uploadFile() {
+
+  const file =
+    document.getElementById("file")
+    .files[0];
+
+  if (!file) {
+
+    alert(
+      "Luaファイルを選択してください"
+    );
+
+    return;
+  }
+
+  document
+    .getElementById("status")
+    .innerHTML =
+    "読み込み中...";
+
+  const reader =
+    new FileReader();
+
+  reader.onload = function(e) {
+
+    google.script.run
+
+      .withSuccessHandler(
+        function(result){
+
+          document
+            .getElementById("status")
+            .innerHTML =
+            result;
+        }
+      )
+
+      .withFailureHandler(
+        function(error){
+
+          document
+            .getElementById("status")
+            .innerHTML =
+            "エラー: " + error;
+        }
+      )
+
+      .processItemFile(
+        e.target.result
+      );
+  };
+
+  reader.readAsText(file);
+}
+
+</script>
+
+</body>
+</html>

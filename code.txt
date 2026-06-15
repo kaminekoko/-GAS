@@ -1,0 +1,299 @@
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu("FiveM")
+    .addItem("車両データ取込", "showUploadDialog")
+    .addItem("アイテムデータ取込", "showItemUploadDialog")
+    .addToUi();
+}
+
+/* =========================
+   車両取込
+========================= */
+
+function showUploadDialog() {
+
+  const html = HtmlService
+    .createHtmlOutputFromFile("Upload")
+    .setWidth(500)
+    .setHeight(250);
+
+  SpreadsheetApp
+    .getUi()
+    .showModalDialog(
+      html,
+      "FiveM Vehicle Import"
+    );
+}
+
+function processFile(content) {
+
+  const ss =
+    SpreadsheetApp.getActiveSpreadsheet();
+
+  let sheet =
+    ss.getSheetByName("Vehicles");
+
+  if (!sheet) {
+    sheet =
+      ss.insertSheet("Vehicles");
+  }
+
+  const filter = sheet.getFilter();
+
+  if (filter) {
+    filter.remove();
+  }
+
+  sheet.clear();
+
+  const headers = [
+    "名前",
+    "ブランド",
+    "モデル",
+    "値段",
+    "カテゴリー",
+    "タイプ",
+    "ハッシュ"
+  ];
+
+  sheet
+    .getRange(1, 1, 1, headers.length)
+    .setValues([headers]);
+
+  sheet
+    .getRange(1, 1, 1, headers.length)
+    .setFontWeight("bold")
+    .setBackground("#d9ead3");
+
+  const vehicleRegex =
+    /(\w+)\s*=\s*\{([\s\S]*?)\n\s*\}/g;
+
+  const rows = [];
+
+  let match;
+
+  while ((match = vehicleRegex.exec(content)) !== null) {
+
+    const block = match[2];
+
+    const getText = (field) => {
+
+      const regex =
+        new RegExp(
+          field + "\\s*=\\s*['`]([^'`]*)['`]"
+        );
+
+      const result =
+        block.match(regex);
+
+      return result
+        ? result[1]
+        : "";
+    };
+
+    const getNumber = (field) => {
+
+      const regex =
+        new RegExp(
+          field + "\\s*=\\s*(\\d+)"
+        );
+
+      const result =
+        block.match(regex);
+
+      return result
+        ? Number(result[1])
+        : "";
+    };
+
+    rows.push([
+      getText("name"),
+      getText("brand"),
+      getText("model"),
+      getNumber("price"),
+      getText("category"),
+      getText("type"),
+      getText("hash")
+    ]);
+  }
+
+  if (rows.length > 0) {
+
+    sheet
+      .getRange(
+        2,
+        1,
+        rows.length,
+        headers.length
+      )
+      .setValues(rows);
+
+    sheet.setFrozenRows(1);
+
+    sheet.autoResizeColumns(1, 7);
+
+    sheet
+      .getRange(
+        1,
+        1,
+        sheet.getLastRow(),
+        7
+      )
+      .createFilter();
+  }
+
+  return rows.length + " 件の車両を登録しました";
+}
+
+/* =========================
+   アイテム取込
+========================= */
+
+function showItemUploadDialog() {
+
+  const html = HtmlService
+    .createHtmlOutputFromFile("ItemUpload")
+    .setWidth(500)
+    .setHeight(250);
+
+  SpreadsheetApp
+    .getUi()
+    .showModalDialog(
+      html,
+      "FiveM Item Import"
+    );
+}
+
+function processItemFile(content) {
+
+  const ss =
+    SpreadsheetApp.getActiveSpreadsheet();
+
+  let sheet =
+    ss.getSheetByName("Items");
+
+  if (!sheet) {
+    sheet =
+      ss.insertSheet("Items");
+  }
+
+  const filter = sheet.getFilter();
+
+  if (filter) {
+    filter.remove();
+  }
+
+  sheet.clear();
+
+  const headers = [
+    "名前",
+    "ラベル",
+    "重さ",
+    "種類",
+    "値段"
+  ];
+
+  sheet
+    .getRange(1, 1, 1, headers.length)
+    .setValues([headers]);
+
+  sheet
+    .getRange(1, 1, 1, headers.length)
+    .setFontWeight("bold")
+    .setBackground("#d9ead3");
+
+  const rows = [];
+
+  let pos = 0;
+
+  while (true) {
+
+    const itemRegex =
+      /\['([^']+)'\]\s*=\s*\{/g;
+
+    itemRegex.lastIndex = pos;
+
+    const found =
+      itemRegex.exec(content);
+
+    if (!found) {
+      break;
+    }
+
+    const itemName = found[1];
+
+    const start =
+      itemRegex.lastIndex - 1;
+
+    let depth = 0;
+    let end = start;
+
+    for (
+      let i = start;
+      i < content.length;
+      i++
+    ) {
+
+      if (content[i] === "{") depth++;
+      if (content[i] === "}") depth--;
+
+      if (depth === 0) {
+        end = i;
+        break;
+      }
+    }
+
+    const block =
+      content.substring(
+        start,
+        end + 1
+      );
+
+    const labelMatch =
+      block.match(
+        /label\s*=\s*['"]([^'"]+)['"]/
+      );
+
+    const weightMatch =
+      block.match(
+        /weight\s*=\s*(\d+)/
+      );
+
+    rows.push([
+      itemName,
+      labelMatch ? labelMatch[1] : "",
+      weightMatch ? Number(weightMatch[1]) : "",
+      "",
+      ""
+    ]);
+
+    pos = end + 1;
+  }
+
+  if (rows.length > 0) {
+
+    sheet
+      .getRange(
+        2,
+        1,
+        rows.length,
+        headers.length
+      )
+      .setValues(rows);
+
+    sheet.setFrozenRows(1);
+
+    sheet.autoResizeColumns(1, 5);
+
+    sheet
+      .getRange(
+        1,
+        1,
+        sheet.getLastRow(),
+        5
+      )
+      .createFilter();
+  }
+
+  return rows.length + " 件のアイテムを登録しました";
+}
